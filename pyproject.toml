@@ -1,0 +1,58 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "insider-threat-detection"
+version = "1.0.0"
+description = "Hybrid machine-learning system for insider-threat detection"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "Flask>=3.1,<4",
+    "Flask-Cors>=6,<7",
+    "imbalanced-learn>=0.14,<1",
+    "joblib>=1.5,<2",
+    "numpy>=2.3,<3",
+    "pandas>=3,<4",
+    "plotly>=7,<8",
+    "python-dotenv>=1.1,<2",
+    "requests>=2.32,<3",
+    "scikit-learn>=1.8,<2",
+    "scipy>=1.17,<2",
+    "shap>=0.50,<1",
+    "xgboost>=3.2,<4",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3,<10",
+    "pytest-cov>=6,<8",
+    "ruff>=0.11,<1",
+]
+
+[project.scripts]
+insider-threat-app = "app:main"
+
+[tool.setuptools]
+py-modules = ["app"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = ["S101", "S104"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/app.py" = ["S311"]
+"tests/**/*.py" = ["S101", "S105", "S106"]

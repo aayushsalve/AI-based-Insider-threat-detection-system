@@ -1,8 +1,9 @@
-import pandas as pd
 import joblib
+import pandas as pd
 from sklearn.preprocessing import StandardScaler
-from config import PATHS
-from logger import setup_logger
+
+from .config import PATHS
+from .logger import setup_logger
 
 logger = setup_logger(__name__)
 
@@ -48,125 +49,116 @@ class DataPipeline:
 
         return loaded_data
 
-    def extract_features(
-        self, user_id, user_data, activities, sensitive_access, login_attempts
-    ):
+    def extract_features(self, users, activities, sensitive_access, login_attempts):
         logger.info("Extracting features...")
 
-        if "timestamp" in activities.columns:
-            activities = activities.copy()
-            activities["timestamp"] = pd.to_datetime(
-                activities["timestamp"], errors="coerce"
-            )
-
-        if "timestamp" in login_attempts.columns:
-            login_attempts = login_attempts.copy()
-            login_attempts["timestamp"] = pd.to_datetime(
-                login_attempts["timestamp"], errors="coerce"
-            )
-
-        # Calculate activity frequency
-        days_diff = (
-            (activities["timestamp"].max() - activities["timestamp"].min())
-            .days + 1
+        activities = activities.copy()
+        login_attempts = login_attempts.copy()
+        activities["timestamp"] = pd.to_datetime(
+            activities["timestamp"], errors="coerce"
         )
-        activity_freq = len(activities) / max(1, days_diff)
+        login_attempts["timestamp"] = pd.to_datetime(
+            login_attempts["timestamp"], errors="coerce"
+        )
+        activity_types = activities["activity_type"].astype(str)
+        action_types = activities.get(
+            "action_type", pd.Series("", index=activities.index)
+        ).astype(str)
+        resource_types = sensitive_access.get(
+            "resource_type", pd.Series("", index=sensitive_access.index)
+        ).astype(str)
 
-        # Extract hour data for reuse
-        activity_hours = activities["timestamp"].dt.hour.dropna()
-        has_hours = len(activity_hours) > 0
+        rows = []
+        for user_id in users["user_id"]:
+            user_activities = activities[activities["user_id"] == user_id]
+            user_sensitive = sensitive_access[sensitive_access["user_id"] == user_id]
+            user_logins = login_attempts[login_attempts["user_id"] == user_id]
 
-        features = {
-            # Basic user features
-            "user_id": user_id,
-            "total_activities": len(activities),
-            "failed_activities": int((activities["status"] == "failed").sum()),
-            "downloads_count": int(
-                (activities["activity_type"] == "data_download").sum()
-            ),
-            "activity_frequency": activity_freq,
-            "activity_hour_mean": (
-                float(activity_hours.mean()) if has_hours else 0
-            ),
-            "activity_hour_std": (
-                float(activity_hours.std()) if has_hours else 0
-            ),
-            "activity_after_hours_rate": float(
-                ((activity_hours < 7) | (activity_hours > 19)).mean()
-            ) if has_hours else 0,
-            "activity_weekend_rate": float(
-                (activities["timestamp"].dt.weekday >= 5).mean()
-            ),
-            "sensitive_files_accessed": len(sensitive_access),
-            "after_hours_access": int(
-                sensitive_access["is_after_hours"].astype(bool).sum()
-            ),
-            "sensitive_after_hours_rate": (
-                user_data["after_hours_access"]
-                / max(1, len(sensitive_access))
-            ),
-            "total_logins": len(login_attempts),
-            "failed_logins": int(
-                (login_attempts.get("login_status", "") == "failed").sum()
-            ),
-            "failed_login_rate": (
-                user_data["failed_logins"] / max(1, len(login_attempts))
-            ),
-            "unique_ips": (
-                user_data["source_ip"].nunique()
-                if "source_ip" in user_data.columns
-                else 0
-            ),
-            "unique_locations": (
-                user_data["location"].nunique()
-                if "location" in user_data.columns
-                else 0
-            ),
-            # NEW: Command execution patterns
-            "command_execution_count": len(
-                activities[activities["action_type"] == "execute_command"]
-            ),
-            "script_execution_count": len(
-                activities[
-                    activities["action_type"].str.contains(
-                        "script", case=False, na=False
-                    )
-                ]
-            ),
-            # NEW: File operations frequency
-            "file_copy_count": len(
-                activities[activities["action_type"] == "copy_file"]
-            ),
-            "file_delete_count": len(
-                activities[activities["action_type"] == "delete_file"]
-            ),
-            "file_modify_count": len(
-                activities[activities["action_type"] == "modify_file"]
-            ),
-            # NEW: Permission changes
-            "permission_changes": len(
-                activities[activities["action_type"] == "change_permissions"]
-            ),
-            # NEW: Unusual access patterns
-            "access_to_admin_resources": len(
-                sensitive_access[sensitive_access["resource_type"] == "admin"]
-            ),
-            "access_to_system_files": len(
-                sensitive_access[sensitive_access["resource_type"] == "system"]
-            ),
-            # NEW: Login velocity (logins per hour)
-            "login_velocity": (
-                len(login_attempts)
-                / max(login_attempts["timestamp"].dt.hour.nunique(), 1)
-            ),
-            # NEW: Failed login clustering
-            "failed_login_clustering": (
-                len(login_attempts[login_attempts["status"] == "failed"])
-                / max(len(login_attempts), 1)
-            ),
-        }
+            timestamps = user_activities["timestamp"].dropna()
+            if len(timestamps) > 0:
+                days = max(1, (timestamps.max() - timestamps.min()).days + 1)
+                activity_frequency = len(user_activities) / days
+                hours = timestamps.dt.hour
+                activity_hour_mean = float(hours.mean())
+                activity_hour_std = float(hours.std() or 0.0)
+                activity_after_hours_rate = float(((hours < 7) | (hours > 19)).mean())
+                activity_weekend_rate = float((timestamps.dt.day_of_week >= 5).mean())
+            else:
+                activity_frequency = 0.0
+                activity_hour_mean = 0.0
+                activity_hour_std = 0.0
+                activity_after_hours_rate = 0.0
+                activity_weekend_rate = 0.0
 
-        return features
+            after_hours = (
+                user_sensitive["is_after_hours"]
+                .astype(str)
+                .str.lower()
+                .isin(["true", "1"])
+            )
+            failed_logins = int((user_logins["login_status"] == "failed").sum())
+            user_activity_types = activity_types.loc[user_activities.index]
+            user_action_types = action_types.loc[user_activities.index]
+            user_resource_types = resource_types.loc[user_sensitive.index]
+
+            rows.append(
+                {
+                    "user_id": user_id,
+                    "total_activities": len(user_activities),
+                    "failed_activities": int(
+                        (user_activities["status"] == "failed").sum()
+                    ),
+                    "downloads_count": int(
+                        (user_activity_types == "data_download").sum()
+                    ),
+                    "activity_frequency": activity_frequency,
+                    "activity_hour_mean": activity_hour_mean,
+                    "activity_hour_std": activity_hour_std,
+                    "activity_after_hours_rate": activity_after_hours_rate,
+                    "activity_weekend_rate": activity_weekend_rate,
+                    "sensitive_files_accessed": len(user_sensitive),
+                    "after_hours_access": int(after_hours.sum()),
+                    "sensitive_after_hours_rate": (
+                        float(after_hours.mean()) if len(after_hours) else 0.0
+                    ),
+                    "total_logins": len(user_logins),
+                    "failed_logins": failed_logins,
+                    "failed_login_rate": failed_logins / max(1, len(user_logins)),
+                    "unique_ips": user_logins["source_ip"].nunique(),
+                    "unique_locations": user_logins["location"].nunique(),
+                    "command_execution_count": int(
+                        (user_action_types == "execute_command").sum()
+                    ),
+                    "script_execution_count": int(
+                        user_action_types.str.contains(
+                            "script", case=False, na=False
+                        ).sum()
+                    ),
+                    "file_copy_count": int((user_action_types == "copy_file").sum()),
+                    "file_delete_count": int(
+                        (user_action_types == "delete_file").sum()
+                    ),
+                    "file_modify_count": int(
+                        (user_action_types == "modify_file").sum()
+                    ),
+                    "permission_changes": int(
+                        (user_action_types == "change_permissions").sum()
+                    ),
+                    "access_to_admin_resources": int(
+                        (user_resource_types == "admin").sum()
+                    ),
+                    "access_to_system_files": int(
+                        (user_resource_types == "system").sum()
+                    ),
+                    "login_velocity": len(user_logins)
+                    / max(1, user_logins["timestamp"].dt.hour.nunique()),
+                    "failed_login_clustering": (
+                        failed_logins / max(1, len(user_logins))
+                    ),
+                }
+            )
+
+        return pd.DataFrame(rows)
 
     def preprocess_features(self, features_df):
         logger.info("Preprocessing features...")
@@ -194,9 +186,7 @@ class DataPipeline:
         data = self.load_data()
 
         # Load balanced labels instead of original
-        threat_labels_path = (
-            PATHS["data"] / "threat_labels_balanced.csv"
-        )
+        threat_labels_path = PATHS["data"] / "threat_labels_balanced.csv"
         threat_labels = pd.read_csv(threat_labels_path)
 
         features_df = self.extract_features(

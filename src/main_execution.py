@@ -1,12 +1,11 @@
-import numpy as np
 from sklearn.model_selection import train_test_split
 
-from logger import setup_logger
-from data_pipeline import DataPipeline
-from model_trainer import HybridModelTrainer
-from risk_scorer import RiskScorer
-from reporter import ReportGenerator
-from explainability import explain_predictions
+from .data_pipeline import DataPipeline
+from .explainability import explain_predictions
+from .logger import setup_logger
+from .model_trainer import HybridModelTrainer
+from .reporter import ReportGenerator
+from .risk_scorer import RiskScorer
 
 logger = setup_logger(__name__)
 
@@ -24,9 +23,7 @@ def main():
     pipeline_result = pipeline.run()
 
     if pipeline_result is None:
-        logger.error(
-            "❌ Data pipeline failed. Check data files in /data directory"
-        )
+        logger.error("❌ Data pipeline failed. Check data files in /data directory")
         return
 
     features_raw = pipeline_result["features_raw"]
@@ -34,20 +31,24 @@ def main():
 
     # ==================== STEP 2: TRAIN/TEST SPLIT ====================
     logger.info("\n[STEP 2/5] Splitting Data...")
-    labels_df = pipeline_result["raw_data"].get("threat_labels")
+    labels_df = pipeline_result.get("threat_labels")
     if labels_df is not None and "is_threat" in labels_df.columns:
-        y = labels_df["is_threat"].values
+        labels_by_user = labels_df.drop_duplicates("user_id").set_index("user_id")
+        aligned_labels = labels_by_user.reindex(features_raw["user_id"])
+        if aligned_labels["is_threat"].isna().any():
+            raise ValueError("Threat labels are missing for one or more feature rows")
+        y = aligned_labels["is_threat"].to_numpy(dtype=int)
         pos = int((y == 1).sum())
         neg = int((y == 0).sum())
         logger.info(f"Label check: positives={pos}, negatives={neg}")
         if pos < 10:
             logger.warning(
-                "⚠️ Very few positive labels; "
-                "supervised model may not learn well."
+                "⚠️ Very few positive labels; supervised model may not learn well."
             )
     else:
-        logger.warning("⚠️ No labels found, using random labels for demo.")
-        y = np.random.randint(0, 2, len(X_scaled))
+        raise ValueError(
+            "Training requires threat_labels with a non-null is_threat column"
+        )
 
     X_train, X_test, y_train, y_test = train_test_split(
         X_scaled,
@@ -72,9 +73,7 @@ def main():
     rf_probs = trainer.get_supervised_probs(X_scaled)
 
     scorer = RiskScorer()
-    anomaly_scores = scorer.compute_hybrid_anomaly_score(
-        iso_scores, svm_scores
-    )
+    anomaly_scores = scorer.compute_hybrid_anomaly_score(iso_scores, svm_scores)
     risk_df = scorer.compute_risk_scores(
         features_raw, anomaly_scores, supervised_probs=rf_probs
     )
@@ -83,10 +82,7 @@ def main():
     # ==================== STEP 5: EXPLAINABILITY ====================
     logger.info("\n[STEP 5/5] Explainability + Reporting...")
     explanations = explain_predictions(
-        trainer.random_forest,
-        X_scaled,
-        pipeline_result["feature_columns"],
-        top_k=5
+        trainer.supervised, X_scaled, pipeline_result["feature_columns"], top_k=5
     )
 
     # ==================== STEP 6: REPORTING ====================

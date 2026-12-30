@@ -1,7 +1,8 @@
 import json
 from datetime import datetime
-from config import PATHS
-from logger import setup_logger
+
+from .config import PATHS
+from .logger import setup_logger
 
 logger = setup_logger(__name__)
 
@@ -34,7 +35,9 @@ class ReportGenerator:
                     "supervised_score",
                     "confidence",
                 ]
-            ].head(10).to_dict("records"),
+            ]
+            .head(10)
+            .to_dict("records"),
         }
 
         if explanations is not None:
@@ -45,7 +48,7 @@ class ReportGenerator:
     @staticmethod
     def save_report_json(report):
         PATHS["reports"].mkdir(exist_ok=True)
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         filename = PATHS["reports"] / f"threat_report_{timestamp}.json"
         with open(filename, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
@@ -55,7 +58,7 @@ class ReportGenerator:
     @staticmethod
     def save_report_csv(risk_df):
         PATHS["reports"].mkdir(exist_ok=True)
-        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         filename = PATHS["reports"] / f"detailed_results_{timestamp}.csv"
         risk_df.to_csv(filename, index=False)
         logger.info(f"✅ CSV saved: {filename}")
@@ -68,8 +71,12 @@ class ReportGenerator:
         print("=" * 70)
         print(f"Generated: {report['timestamp']}")
         summary = report["summary"]
-        print(f"Total Users: {summary['total_users']} | "
-              f"Critical: {summary['critical']} | High: {summary['high']}")
-        print(f"Avg Risk: {summary['avg_risk_score']:.2f} | "
-              f"Max: {summary['max_risk_score']:.2f}")
+        print(
+            f"Total Users: {summary['total_users']} | "
+            f"Critical: {summary['critical']} | High: {summary['high']}"
+        )
+        print(
+            f"Avg Risk: {summary['avg_risk_score']:.2f} | "
+            f"Max: {summary['max_risk_score']:.2f}"
+        )
         print("=" * 70)

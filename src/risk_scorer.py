@@ -1,7 +1,8 @@
 import numpy as np
 import pandas as pd
-from config import RISK_WEIGHTS, RISK_THRESHOLDS
-from logger import setup_logger
+
+from .config import RISK_THRESHOLDS, RISK_WEIGHTS
+from .logger import setup_logger
 
 logger = setup_logger(__name__)
 
@@ -25,9 +26,7 @@ class RiskScorer:
         svm_n = norm(svm_scores)
         return (iso_weight * iso_n) + (svm_weight * svm_n)
 
-    def compute_risk_scores(
-        self, features_df, anomaly_scores, supervised_probs=None
-    ):
+    def compute_risk_scores(self, features_df, anomaly_scores, supervised_probs=None):
         logger.info("Computing risk scores...")
 
         risk_df = features_df.copy()
@@ -99,7 +98,7 @@ class RiskScorer:
             include_lowest=True,
         )
 
-        confidence_values = (np.abs(anomaly_scores - 0.5) * 2 * 100)
+        confidence_values = np.abs(anomaly_scores - 0.5) * 2 * 100
         risk_df["confidence"] = confidence_values.clip(0, 100)
 
         logger.info(f"✅ Computed risk scores for {len(risk_df)} users")

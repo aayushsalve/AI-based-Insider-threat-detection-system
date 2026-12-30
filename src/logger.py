@@ -1,5 +1,6 @@
 import logging
-from config import PATHS, LOGGING_CONFIG
+
+from .config import LOGGING_CONFIG, PATHS
 
 
 def setup_logger(name):
@@ -10,12 +11,12 @@ def setup_logger(name):
     if logger.handlers:
         return logger
 
-    logger.setLevel(LOGGING_CONFIG.get('level', 'INFO'))
+    logger.setLevel(LOGGING_CONFIG.get("level", "INFO"))
     logger.propagate = False
 
-    PATHS['logs'].mkdir(exist_ok=True)
+    PATHS["logs"].mkdir(exist_ok=True)
 
-    fh = logging.FileHandler(PATHS['logs'] / f'{name}.log', encoding='utf-8')
+    fh = logging.FileHandler(PATHS["logs"] / f"{name}.log", encoding="utf-8")
     fh.setLevel(logging.DEBUG)
 
     ch = logging.StreamHandler()
@@ -23,8 +24,7 @@ def setup_logger(name):
 
     formatter = logging.Formatter(
         LOGGING_CONFIG.get(
-            'format',
-            '%(asctime)s - %(name)s - %(levelname)s - %(message)s'
+            "format", "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
         )
     )
     fh.setFormatter(formatter)

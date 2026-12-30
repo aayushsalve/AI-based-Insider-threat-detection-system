@@ -1,21 +1,26 @@
+from datetime import datetime
+
 import joblib
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import IsolationForest, RandomForestClassifier
+from sklearn.calibration import CalibratedClassifierCV
+from sklearn.ensemble import (
+    HistGradientBoostingClassifier,
+    IsolationForest,
+    RandomForestClassifier,
+)
 from sklearn.metrics import (
     classification_report,
     confusion_matrix,
+    f1_score,
     precision_recall_curve,
     precision_score,
     recall_score,
-    f1_score,
 )
 from sklearn.svm import OneClassSVM
-from sklearn.calibration import CalibratedClassifierCV
-from sklearn.ensemble import HistGradientBoostingClassifier
-from config import PATHS, MODEL_CONFIG
-from logger import setup_logger
-from datetime import datetime
+
+from .config import MODEL_CONFIG, PATHS
+from .logger import setup_logger
 
 logger = setup_logger(__name__)
 
@@ -37,7 +42,7 @@ class HybridModelTrainer:
 
     def _log_class_balance(self, y, label="labels"):
         values, counts = np.unique(y, return_counts=True)
-        dist = {int(v): int(c) for v, c in zip(values, counts)}
+        dist = {int(v): int(c) for v, c in zip(values, counts, strict=False)}
         total = int(np.sum(counts))
         logger.info(f"{label} distribution: {dist} (total={total})")
 
@@ -77,7 +82,7 @@ class HybridModelTrainer:
             contamination=config["contamination"],
             n_estimators=config["n_estimators"],
             random_state=config["random_state"],
-            n_jobs=-1
+            n_jobs=-1,
         )
         self.iso_forest.fit(X_train)
         logger.info("✅ IsolationForest trained")
@@ -103,7 +108,7 @@ class HybridModelTrainer:
             n_estimators=config.get("n_estimators", 300),
             random_state=config.get("random_state", 42),
             class_weight=config.get("class_weight", "balanced"),
-            n_jobs=-1
+            n_jobs=-1,
         )
         self.random_forest.fit(X_train, y_train)
         logger.info("✅ RandomForest trained")
@@ -116,6 +121,7 @@ class HybridModelTrainer:
         if model_type == "xgboost":
             try:
                 from xgboost import XGBClassifier
+
                 logger.info("Training XGBoost...")
                 self.supervised = XGBClassifier(
                     n_estimators=300,
@@ -124,15 +130,13 @@ class HybridModelTrainer:
                     subsample=0.9,
                     colsample_bytree=0.9,
                     random_state=42,
-                    eval_metric="logloss"
+                    eval_metric="logloss",
                 )
                 self.supervised.fit(X_train, y_train)
                 logger.info("✅ XGBoost trained")
                 return self.supervised
             except Exception:
-                logger.warning(
-                    "XGBoost not available; falling back to RandomForest."
-                )
+                logger.warning("XGBoost not available; falling back to RandomForest.")
 
         if model_type == "hist_gb":
             logger.info("Training HistGradientBoosting...")
@@ -190,21 +194,19 @@ class HybridModelTrainer:
             recall = recall_score(y_true, y_pred, zero_division=0)
             f1 = f1_score(y_true, y_pred, zero_division=0)
             alerts = int(y_pred.sum())
-            avg_score_alerts = (
-                float(y_prob[y_pred == 1].mean())
-                if alerts > 0
-                else 0.0
-            )
+            avg_score_alerts = float(y_prob[y_pred == 1].mean()) if alerts > 0 else 0.0
 
-            rows.append({
-                "threshold": float(t),
-                "precision": float(precision),
-                "recall": float(recall),
-                "f1": float(f1),
-                "alerts": alerts,
-                "avg_score_alerts": avg_score_alerts,
-                f"precision_at_{top_k}": p_at_k
-            })
+            rows.append(
+                {
+                    "threshold": float(t),
+                    "precision": float(precision),
+                    "recall": float(recall),
+                    "f1": float(f1),
+                    "alerts": alerts,
+                    "avg_score_alerts": avg_score_alerts,
+                    f"precision_at_{top_k}": p_at_k,
+                }
+            )
 
         df = pd.DataFrame(rows)
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -213,11 +215,9 @@ class HybridModelTrainer:
 
         best_f1 = df.loc[df["f1"].idxmax()]
         logger.info(f"Threshold report saved: {out_path}")
-        threshold_val = best_f1['threshold']
-        f1_val = best_f1['f1']
-        logger.info(
-            f"Best F1 threshold: {threshold_val:.3f} (F1={f1_val:.3f})"
-        )
+        threshold_val = best_f1["threshold"]
+        f1_val = best_f1["f1"]
+        logger.info(f"Best F1 threshold: {threshold_val:.3f} (F1={f1_val:.3f})")
 
     def evaluate(self, X_test, y_test):
         logger.info("Evaluating models...")
@@ -228,15 +228,9 @@ class HybridModelTrainer:
         precision, recall, thresholds = precision_recall_curve(y_test, y_prob)
         f1 = (2 * precision * recall) / (precision + recall + 1e-9)
         best_idx = int(np.nanargmax(f1))
-        auto_threshold = (
-            thresholds[best_idx]
-            if best_idx < len(thresholds)
-            else 0.5
-        )
+        auto_threshold = thresholds[best_idx] if best_idx < len(thresholds) else 0.5
 
-        min_threshold = MODEL_CONFIG.get("random_forest", {}).get(
-            "min_threshold", 0.15
-        )
+        min_threshold = MODEL_CONFIG.get("random_forest", {}).get("min_threshold", 0.15)
         threshold = max(float(auto_threshold), float(min_threshold))
 
         y_pred = (y_prob >= threshold).astype(int)
@@ -265,7 +259,7 @@ class HybridModelTrainer:
         return {
             "predictions": y_pred,
             "confusion_matrix": cm,
-            "threshold": float(threshold)
+            "threshold": float(threshold),
         }
 
     def run(self, X_train, X_test, y_train, y_test):
