@@ -14,6 +14,8 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
+from .security import is_secret_valid, require_secret
+
 load_dotenv()
 
 
@@ -39,8 +41,8 @@ cors_origins = [
 if cors_origins:
     CORS(app, origins=cors_origins)
 
-app.config["SECRET_KEY"] = os.environ.get("FLASK_SECRET_KEY")
-API_KEY = os.environ.get("INSIDER_THREAT_API_KEY")
+app.config["SECRET_KEY"] = require_secret("FLASK_SECRET_KEY")
+API_KEY = require_secret("INSIDER_THREAT_API_KEY")
 
 # Load results (no model loading)
 try:
@@ -64,7 +66,7 @@ except Exception as e:
 def require_api_key(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        if not API_KEY:
+        if not is_secret_valid(API_KEY):
             return jsonify({"error": "API authentication is not configured"}), 503
         api_key = request.headers.get("X-API-Key")
         if not api_key or not hmac.compare_digest(api_key, API_KEY):

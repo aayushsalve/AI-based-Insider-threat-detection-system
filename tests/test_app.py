@@ -1,6 +1,7 @@
 import pytest
 
 from src.app import app, compute_risk_score, users
+from src.security import require_secret
 
 
 def test_risk_score_is_deterministic_and_bounded():
@@ -46,7 +47,6 @@ def test_non_admin_cannot_change_role():
     client = app.test_client()
     with client.session_transaction() as session:
         session["username"] = "amit"
-        session["role"] = "User"
 
     response = client.post(
         "/user/2/set_role",
@@ -56,3 +56,33 @@ def test_non_admin_cannot_change_role():
 
     assert response.status_code == 302
     assert users[1]["role"] == "User"
+
+
+def test_placeholder_secret_is_rejected(monkeypatch):
+    monkeypatch.setenv(
+        "FLASK_SECRET_KEY",
+        "replace-with-a-long-random-value",
+    )
+
+    with pytest.raises(RuntimeError, match="non-placeholder"):
+        require_secret("FLASK_SECRET_KEY")
+
+
+def test_demoted_admin_loses_authorization(monkeypatch):
+    admin = next(user for user in users if user["username"] == "aayush")
+    original_role = admin["role"]
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["username"] = admin["username"]
+
+    try:
+        admin["role"] = "User"
+        response = client.post(
+            "/user/2/block",
+            follow_redirects=False,
+        )
+
+        assert response.status_code == 302
+        assert users[1]["status"] != "Blocked"
+    finally:
+        admin["role"] = original_role

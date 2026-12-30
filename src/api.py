@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from flask import Flask, jsonify, request
 
 from .config import PATHS
+from .security import is_secret_valid, require_secret
 
 load_dotenv()
 
@@ -17,8 +18,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("FLASK_SECRET_KEY")
-API_KEY = os.environ.get("INSIDER_THREAT_API_KEY")
+app.config["SECRET_KEY"] = require_secret("FLASK_SECRET_KEY")
+API_KEY = require_secret("INSIDER_THREAT_API_KEY")
 
 
 def load_latest_results():
@@ -52,7 +53,7 @@ except FileNotFoundError as exc:
 def require_api_key(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if not API_KEY:
+        if not is_secret_valid(API_KEY):
             return jsonify({"error": "API authentication is not configured"}), 503
         api_key = request.headers.get("X-API-Key")
         if not api_key or not hmac.compare_digest(api_key, API_KEY):

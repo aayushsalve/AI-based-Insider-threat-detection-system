@@ -3,6 +3,8 @@ import os
 
 import pandas as pd
 
+VALID_API_KEY = "test-api-key-" + ("x" * 32)
+
 
 def load_api_module(monkeypatch, tmp_path):
     results_path = tmp_path / "results.csv"
@@ -26,7 +28,7 @@ def load_api_module(monkeypatch, tmp_path):
             }
         ]
     ).to_csv(results_path, index=False)
-    monkeypatch.setenv("INSIDER_THREAT_API_KEY", "test-key")
+    monkeypatch.setenv("INSIDER_THREAT_API_KEY", VALID_API_KEY)
     monkeypatch.setenv("THREAT_RESULTS_PATH", str(results_path))
 
     from src import api
@@ -42,12 +44,25 @@ def test_api_key_is_required(monkeypatch, tmp_path):
     assert response.status_code == 401
 
 
+def test_placeholder_api_key_does_not_authenticate(monkeypatch, tmp_path):
+    api = load_api_module(monkeypatch, tmp_path)
+    api.API_KEY = "replace-with-a-long-random-value"
+    api.app.config["TESTING"] = True
+
+    response = api.app.test_client().get(
+        "/api/v1/threats",
+        headers={"X-API-Key": "replace-with-a-long-random-value"},
+    )
+
+    assert response.status_code == 503
+
+
 def test_score_user_rejects_invalid_payload(monkeypatch, tmp_path):
     api = load_api_module(monkeypatch, tmp_path)
 
     response = api.app.test_client().post(
         "/api/v1/score-user",
-        headers={"X-API-Key": "test-key"},
+        headers={"X-API-Key": VALID_API_KEY},
         json={},
     )
 
@@ -59,7 +74,7 @@ def test_critical_threat_route_is_consistent(monkeypatch, tmp_path):
 
     response = api.app.test_client().get(
         "/api/v1/critical-threats",
-        headers={"X-API-Key": "test-key"},
+        headers={"X-API-Key": VALID_API_KEY},
     )
 
     assert response.status_code == 200

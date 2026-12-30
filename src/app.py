@@ -1,7 +1,6 @@
 import base64
 import os
 import random
-import secrets
 from datetime import datetime, timedelta
 
 from dotenv import load_dotenv
@@ -18,10 +17,12 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from .security import require_secret
+
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY") or secrets.token_hex(32)
+app.secret_key = require_secret("FLASK_SECRET_KEY")
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE="Lax",
@@ -419,8 +420,6 @@ def login():
         )
         if user:
             session["username"] = username
-            # store role in session for quick checks
-            session["role"] = user.get("role", "User")
             return redirect(url_for("dashboard"))
         else:
             flash("Invalid username or password", "danger")
@@ -430,7 +429,6 @@ def login():
 @app.route("/logout")
 def logout():
     session.pop("username", None)
-    session.pop("role", None)
     return redirect(url_for("login"))
 
 
@@ -442,10 +440,19 @@ def get_user_by_username(username):
     return next((u for u in users if u.get("username") == username), None)
 
 
+def current_user():
+    return get_user_by_username(session.get("username"))
+
+
+def current_user_is_admin():
+    user = current_user()
+    return user is not None and user.get("role") == "Admin"
+
+
 @app.route("/user/<int:user_id>/restrict", methods=["POST"])
 def restrict_user(user_id):
     # Admin-only action: set status to Restricted
-    if session.get("role") != "Admin":
+    if not current_user_is_admin():
         flash("Permission denied", "danger")
         return redirect(url_for("dashboard"))
     u = get_user_by_id(user_id)
@@ -460,7 +467,7 @@ def restrict_user(user_id):
 @app.route("/user/<int:user_id>/block", methods=["POST"])
 def block_user(user_id):
     # Admin-only action: set status to Blocked
-    if session.get("role") != "Admin":
+    if not current_user_is_admin():
         flash("Permission denied", "danger")
         return redirect(url_for("dashboard"))
     u = get_user_by_id(user_id)
@@ -475,7 +482,7 @@ def block_user(user_id):
 @app.route("/user/<int:user_id>/unblock", methods=["POST"])
 def unblock_user(user_id):
     # Admin-only action: set status to Normal/Active
-    if session.get("role") != "Admin":
+    if not current_user_is_admin():
         flash("Permission denied", "danger")
         return redirect(url_for("dashboard"))
     u = get_user_by_id(user_id)
@@ -495,8 +502,8 @@ def view_profile(user_id):
         flash("User not found", "danger")
         return redirect(url_for("dashboard"))
     # if not admin and not the same user, deny
-    if session.get("role") != "Admin":
-        current = get_user_by_username(session.get("username"))
+    if not current_user_is_admin():
+        current = current_user()
         if not current or current.get("id") != user_id:
             flash("Permission denied", "danger")
             return redirect(url_for("dashboard"))
@@ -506,7 +513,7 @@ def view_profile(user_id):
 @app.route("/user/<int:user_id>/set_role", methods=["POST"])
 def set_role(user_id):
     # Admin-only: change role
-    if session.get("role") != "Admin":
+    if not current_user_is_admin():
         flash("Permission denied", "danger")
         return redirect(url_for("dashboard"))
     new_role = request.form.get("role")
