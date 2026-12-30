@@ -1,305 +1,282 @@
-﻿# AI-Based Insider Threat Detection System
+# Insider Threat Detection System
 
-## 🎯 Overview
+An academic, deployment-oriented prototype for detecting insider threats with
+hybrid anomaly detection, supervised probability estimation, weighted risk
+scoring, automated reporting, and a Flask-based SOC dashboard.
 
-An advanced machine learning system designed to detect insider threats in organizations through behavioral anomaly detection and risk scoring. The system uses a **Hybrid Machine Learning approach** combining IsolationForest and RandomForest algorithms for accurate threat identification.
+## Project Status
 
-**Current Models**: 
-- ✅ IsolationForest (Primary Detector - 70% weight)
-- ✅ RandomForest (Validation Layer - 30% weight)
-- ✅ Hybrid Risk Scoring System
+The repository currently includes:
 
----
+- IsolationForest and One-Class SVM anomaly detection
+- configurable supervised classification with probability calibration
+- XGBoost as the configured supervised model, with RandomForest and
+  HistGradientBoosting alternatives in the training code
+- weighted risk scoring on a 0-10 scale
+- generated model, threshold, and reporting artifacts
+- a Flask dashboard for demo monitoring and response simulation
+- pytest coverage, Ruff checks, and installable Python packaging
 
-## 🔑 Key Features
+This is a working prototype for academic demonstration and evaluation. It is
+not yet a production security product: the dashboard uses in-memory demo users,
+model and report artifacts are file-based, and no database or production WSGI
+deployment is included.
 
-✅ **Hybrid Model Architecture**
-- Combines unsupervised (IsolationForest) and supervised (RandomForest) learning
-- Early detection of novel threats
-- High-confidence threat validation
+## Reference Evaluation Results
 
-✅ **Behavioral Analysis**
-- File access pattern monitoring
-- Login behavior tracking
-- Sensitive data access detection
+The existing five-fold cross-validation report records:
 
-✅ **Risk Scoring**
-- Multi-factor risk assessment
-- Real-time threat scoring (0-10 scale)
-- Confidence metrics
+| Metric | Average | Standard deviation |
+| --- | ---: | ---: |
+| Precision | 88.0% | 12.2% |
+| Recall | 78.2% | 16.0% |
+| F1-score | 82.0% | 11.8% |
+| Accuracy | 92.0% | 3.0% |
 
-✅ **Data Processing**
-- Automated feature engineering
-- Anomaly detection pipeline
-- Comprehensive reporting
+Source: `reports/model_performance_20260217_124358.csv`, generated on
+February 17, 2026. These are reference results from the existing artifacts and
+should be reproduced whenever data, features, labels, or model configuration
+changes.
 
----
+## Detection Pipeline
 
-## 📊 Architecture
-
+```text
+Activity, file-access, login, and user data
+                    |
+                    v
+        Per-user feature engineering
+                    |
+          +---------+----------+
+          |                    |
+          v                    v
+  Unsupervised scoring   Supervised scoring
+  IsolationForest 60%     Configurable classifier
+  One-Class SVM 40%       + probability calibration
+          |                    |
+          +---------+----------+
+                    v
+      Behavioral and access risk factors
+                    |
+                    v
+          0-10 risk score and level
+                    |
+                    v
+     Dashboard, API output, and reports
 ```
-User Activity Data
-    ↓
-Feature Engineering
-    ↓
-┌─────────────────────────────────────┐
-│   HYBRID ANOMALY DETECTION          │
-│  ┌──────────────────────────────┐   │
-│  │ IsolationForest (70%)        │   │
-│  │ • Unsupervised detection     │   │
-│  │ • Anomaly scoring            │   │
-│  └──────────────────────────────┘   │
-│  ┌──────────────────────────────┐   │
-│  │ RandomForest (30%)           │   │
-│  │ • Supervised validation      │   │
-│  │ • Threat confirmation        │   │
-│  └──────────────────────────────┘   │
-│         ↓ Weighted Voting ↓         │
-│   Combined Threat Score (0-1)       │
-└─────────────────────────────────────┘
-    ↓
-Risk Scoring Engine
-    ↓
-Threat Report & Alerts
-```
 
----
+The primary training workflow is implemented in `src/main_execution.py`.
+Configuration for models, risk weights, thresholds, and paths is maintained in
+`src/config.py`.
 
-## 📂 Project Structure
+## Core Capabilities
 
-```
+- User-level feature aggregation from activity, sensitive-access, and login data
+- IsolationForest and One-Class SVM anomaly scoring
+- Supervised XGBoost scoring with calibrated probabilities
+- SMOTE or oversampling support for imbalanced training labels
+- Threshold analysis and five-fold cross-validation reports
+- Composite risk scores and configurable risk levels
+- Explainability using SHAP when available, with a feature-importance fallback
+- Flask dashboard, JSON API, authentication, and role-based demo actions
+- Data and model drift utilities
+
+## Project Layout
+
+```text
 Insider Threat Detection/
-├── README.md                      # Main documentation
-├── HYBRID_MODEL_ARCHITECTURE.md   # Detailed model documentation
-├── requirements.txt               # Python dependencies
-├── test_hybrid_model.py          # Hybrid model testing script
-│
-├── Data/
-│   ├── Raw/                      # Original data
-│   ├── Processed/                # Cleaned data
-│   ├── Models/                   # Trained models
-│   │   ├── isolation_forest_model.pkl
-│   │   └── random_forest_model.pkl
-│   └── *.csv                     # Dataset files
-│
-├── src/                          # Source code
-│   ├── main.py                   # Main execution
-│   ├── mode_training.py          # Hybrid model training
-│   ├── anomaly_detection.py      # Hybrid anomaly detection
-│   ├── model_evaluation.py       # Model evaluation
-│   ├── data_processing.py        # Data preprocessing
-│   ├── feature_engineering.py    # Feature creation
-│   ├── risking_scoring.py        # Risk calculation
-│   ├── utils.py                  # Utility functions
-│   └── preprocessing.py          # Data cleaning
-│
-└── Notebook/
-    └── exploration.ipynb         # Data exploration
+|-- Data/                  # Raw/processed data and trained model artifacts
+|-- Notebook/              # Exploratory notebook
+|-- docs/                  # Project report and presentation material
+|-- reports/               # Generated evaluation and threat reports
+|-- src/                   # Application, API, ML, and reporting code
+|-- tests/                 # pytest regression tests
+|-- app.py                 # Dashboard entry point
+|-- pyproject.toml         # Package and tool configuration
+|-- requirements.txt       # Runtime installation
+`-- requirements-dev.txt   # Development installation
 ```
 
----
+## Requirements
 
-## 🚀 Getting Started
+- Python 3.12 or newer
+- pip
+- A 64-bit environment capable of installing NumPy, scikit-learn, XGBoost, and
+  SHAP
 
-### **Prerequisites**
-- Python 3.8+
-- pip or conda
+## Installation
 
-### **Installation**
+Clone the repository and enter the project directory:
 
-1. Clone the repository:
 ```bash
 git clone https://github.com/aayushsalve/AI-based-Insider-threat-detection-system.git
 cd "Insider Threat Detection"
 ```
 
-2. Create virtual environment:
-```bash
-python -m venv venv
-source venv/Scripts/activate  # Windows
-# or
-source venv/bin/activate      # Linux/Mac
+Create and activate a virtual environment:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 ```
 
-3. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-### **Training the Hybrid Model**
+Install the project:
 
 ```bash
-# Option 1: Using test script (recommended)
-python test_hybrid_model.py
-
-# Option 2: Using training script
-python src/mode_training.py
-
-# Option 3: Using main script
-python src/main.py
+python -m pip install -e .
 ```
 
-### **Evaluating Models**
+For development and testing:
 
 ```bash
-python src/model_evaluation.py
+python -m pip install -e ".[dev]"
 ```
 
----
+## Configuration
 
-## 📈 Model Comparison
+Copy the environment template:
 
-| Metric | IsolationForest | RandomForest | Hybrid |
-|--------|-----------------|--------------|--------|
-| Unsupervised Detection | ⭐⭐⭐⭐⭐ | ⭐⭐ | ⭐⭐⭐⭐⭐ |
-| Labeled Data Handling | ⭐ | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
-| Speed | ⭐⭐⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐ |
-| Accuracy | ⭐⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
-| Confidence | ⭐⭐ | ⭐⭐⭐⭐ | ⭐⭐⭐⭐⭐ |
-
----
-
-## 📊 Usage Example
-
-```python
-import pandas as pd
-from src.data_processing import preprocess_data
-from src.anomaly_detection import detect_anomalies
-from src.risking_scoring import compute_risk
-
-# 1. Load and preprocess data
-df = pd.read_csv('Data/simulated_activity.csv')
-processed_df = preprocess_data(df)
-
-# 2. Detect anomalies using hybrid model
-results_df = detect_anomalies(processed_df)
-
-# 3. Calculate risk scores
-risk_df = compute_risk(results_df)
-
-# 4. Get high-risk users
-high_risk = risk_df[risk_df['risk_score'] > 7.0]
-print(high_risk[['user_id', 'risk_score', 'anomaly_score', 'confidence']])
+```powershell
+Copy-Item .env.example .env
 ```
 
----
+Replace the placeholder values in `.env`:
 
-## 🔧 Configuration
-
-### **Model Parameters**
-
-**IsolationForest**:
-```python
-IsolationForest(
-    contamination=0.1,      # Expected anomaly ratio
-    n_estimators=100,       # Number of trees
-    random_state=42         # Reproducibility
-)
+```dotenv
+FLASK_SECRET_KEY=<long-random-secret>
+INSIDER_THREAT_API_KEY=<long-random-api-key>
+FLASK_DEBUG=0
+SESSION_COOKIE_SECURE=0
+THREAT_RESULTS_PATH=
+CORS_ORIGINS=
 ```
 
-**RandomForest**:
-```python
-RandomForestClassifier(
-    n_estimators=100,       # Number of trees
-    max_depth=15,          # Maximum tree depth
-    min_samples_split=5     # Minimum samples to split
-)
-```
+Important configuration rules:
 
-### **Hybrid Weights**
+- `.env` is ignored by Git and must not be committed.
+- Set `SESSION_COOKIE_SECURE=1` when serving the app over HTTPS.
+- `THREAT_RESULTS_PATH` may point to a specific report CSV. If empty, the API
+  uses the newest `detailed_results_*.csv` file in `reports/`.
+- `CORS_ORIGINS` is a comma-separated allowlist. CORS remains disabled when the
+  value is empty.
 
-Default: `70% IsolationForest + 30% RandomForest`
+The ML pipeline settings are located in `src/config.py`.
 
-Adjust in `src/anomaly_detection.py`:
-```python
-hybrid_scores = (iso_scores_normalized * 0.7) + (rf_anomaly_prob * 0.3)
-```
+## Running the Project
 
-### **Threat Threshold**
-
-Default: `score > 0.5` = Threat
-
-Modify in `src/anomaly_detection.py` or `src/risking_scoring.py`
-
----
-
-## 📚 Documentation
-
-- **[HYBRID_MODEL_ARCHITECTURE.md](HYBRID_MODEL_ARCHITECTURE.md)** - Detailed technical documentation
-- **[src/](src/)** - Well-commented source code
-- **[Notebook/exploration.ipynb](Notebook/exploration.ipynb)** - Data exploration notebook
-
----
-
-## 🧪 Testing
+### Dashboard
 
 ```bash
-# Run all tests
-python test_hybrid_model.py
-
-# Test individual components
-python src/model_evaluation.py
-python src/main.py
+python app.py
 ```
 
----
+The default local URL is `http://127.0.0.1:5000`.
 
-## 📊 Performance Metrics
+### Main ML Pipeline
 
-Based on test dataset (30 samples):
+```bash
+python -m src.main_execution
+```
 
-**IsolationForest**:
-- Anomalies Detected: 3
-- Average Score: 0.618
+This command loads and processes data, aligns labels by user ID, trains the
+configured models, evaluates predictions, calculates risk, and generates
+reports. Missing labels cause the pipeline to fail explicitly rather than
+generating random labels.
 
-**RandomForest**:
-- Average Probability: 0.304
+### API
 
-**Hybrid Model**:
-- Anomalies Detected: 9 (better coverage)
-- Average Score: 0.523
-- Weighted confidence: Both models' strengths
+```bash
+python -m src.api
+```
 
----
+Protected API endpoints require:
 
-## 🤝 Contributing
+```http
+X-API-Key: <INSIDER_THREAT_API_KEY>
+```
 
-Contributions are welcome! Please:
+The API includes health, statistics, batch/single scoring, threat-listing, and
+critical-threat routes. The health endpoint reports a degraded state when no
+results artifact is available.
 
-1. Fork the repository
-2. Create feature branch (`git checkout -b feature/improvement`)
-3. Commit changes (`git commit -m 'Add improvement'`)
-4. Push to branch (`git push origin feature/improvement`)
-5. Open Pull Request
+## Testing and Quality Checks
 
----
+Run all regression tests:
 
-## 📝 License
+```bash
+pytest
+```
 
-This project is licensed under the MIT License - see LICENSE file for details
+Run lint checks:
 
----
+```bash
+ruff check .
+```
 
-## 👤 Author
+Compile-check Python files:
 
-**Aayush Salve**
-- Email: aay.sal.rt22@dypatil.edu
-- GitHub: [aayushsalve](https://github.com/aayushsalve)
+```bash
+python -m compileall -q app.py src tests
+```
 
----
+The included tests cover authentication, role restrictions, deterministic risk
+scoring, API-key enforcement, API validation, and per-user feature extraction.
 
-## 🔗 Repository
+## Performance and Operational Notes
 
-[AI-based-Insider-threat-detection-system](https://github.com/aayushsalve/AI-based-Insider-threat-detection-system)
+- Model performance depends on the quality and representativeness of labels.
+- Cross-validation results should not be treated as a guarantee for unseen
+  organizational data.
+- Trained pickle/joblib artifacts must only be loaded from trusted sources.
+- Generated models and reports should be versioned before deployment.
+- Monitor data drift, calibration, false positives, and recall after each
+  retraining cycle.
+- Do not expose Flask's development server directly to the internet. Use a
+  production WSGI server, HTTPS, persistent storage, centralized secrets, and
+  request rate limiting for a real deployment.
 
----
+## Documentation
 
-## 📞 Support
+- [HYBRID_MODEL_ARCHITECTURE.md](HYBRID_MODEL_ARCHITECTURE.md) — model overview
+- [src](src) — application and ML implementation
+- [Notebook/exploration.ipynb](Notebook/exploration.ipynb) — data exploration
+- [reports](reports) — generated evaluation and analysis artifacts
 
-For issues, questions, or suggestions:
-- Create an Issue on GitHub
-- Email: aay.sal.rt22@dypatil.edu
+## Contributing
 
----
+1. Create a feature branch.
+2. Install development dependencies.
+3. Add or update focused tests.
+4. Run `pytest` and `ruff check .`.
+5. Open a pull request with the behavior change and relevant evidence.
 
-**Status**: ✅ Active Development | Last Updated: February 16, 2026
+Do not commit `.env`, generated secrets, personal data, local virtual
+environments, logs, or unreviewed model artifacts.
+
+## License
+
+This project is intended to be distributed under the MIT License. Ensure the
+repository contains the corresponding `LICENSE` file before public release.
+
+## Support
+
+For bugs, feature requests, setup problems, and usage questions, open an issue
+in the project repository and include:
+
+- operating system and Python version
+- exact command and complete error text
+- package versions from `python -m pip freeze`
+- non-sensitive steps that reproduce the problem
+- whether the issue occurs with the checked-in data or a custom dataset
+
+Do not include API keys, `.env` contents, credentials, private activity data, or
+sensitive organizational information in support requests.
+
+Project repository:
+[aayushsalve/AI-based-Insider-threat-detection-system](https://github.com/aayushsalve/AI-based-Insider-threat-detection-system)
+
+## Author
+
+**Aayush Salve** — [GitHub](https://github.com/aayushsalve)
+
+**Status:** Active development
+**Documentation updated:** December 30, 2026
