@@ -1,4 +1,4 @@
-# INSIDER THREAT DETECTION SYSTEM
+#  Insider Threat Detection System
 
 An academic, deployment-oriented prototype for detecting insider threats with
 hybrid anomaly detection, supervised probability estimation, weighted risk
