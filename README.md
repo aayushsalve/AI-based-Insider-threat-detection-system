@@ -1,4 +1,4 @@
-#  Insider Threat Detection System
+﻿# INSIDER THREAT DETECTION SYSTEM
 
 An academic, deployment-oriented prototype for detecting insider threats with
 hybrid anomaly detection, supervised probability estimation, weighted risk
@@ -236,10 +236,10 @@ scoring, API-key enforcement, API validation, and per-user feature extraction.
 
 ## Documentation
 
-- [HYBRID_MODEL_ARCHITECTURE.md](HYBRID_MODEL_ARCHITECTURE.md) — model overview
-- [src](src) — application and ML implementation
-- [Notebook/exploration.ipynb](Notebook/exploration.ipynb) — data exploration
-- [reports](reports) — generated evaluation and analysis artifacts
+- [HYBRID_MODEL_ARCHITECTURE.md](HYBRID_MODEL_ARCHITECTURE.md) â€” model overview
+- [src](src) â€” application and ML implementation
+- [Notebook/exploration.ipynb](Notebook/exploration.ipynb) â€” data exploration
+- [reports](reports) â€” generated evaluation and analysis artifacts
 
 ## Contributing
 
@@ -276,7 +276,7 @@ Project repository:
 
 ## Author
 
-**Aayush Salve** — [GitHub](https://github.com/aayushsalve)
+**Aayush Salve** â€” [GitHub](https://github.com/aayushsalve)
 
 **Status:** Active development
 **Documentation updated:** December 30, 2026
